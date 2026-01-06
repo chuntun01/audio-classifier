@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Classification Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* Custom animation cho loading */
+        .loader {
+            border-top-color: #3498db;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 font-sans min-h-screen p-6">
+
+    <header class="max-w-4xl mx-auto flex justify-between items-center mb-8 border-b border-slate-700 pb-4">
+        <div class="flex items-center gap-3">
+            <i class="fa-solid fa-wave-square text-cyan-400 text-3xl"></i>
+            <div>
+                <h1 class="text-2xl font-bold text-white">Audio AI Classifier</h1>
+                <p class="text-xs text-slate-400">Hệ thống phân loại âm thanh đơn giản</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded-full border border-slate-700">
+            <span class="text-xs font-semibold text-slate-400">SERVER STATUS:</span>
+            <div id="status-indicator" class="w-3 h-3 rounded-full bg-red-500"></div> <span id="status-text" class="text-xs font-bold text-red-500">OFFLINE</span>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg h-fit">
+            <h2 class="text-lg font-bold mb-4 text-cyan-400"><i class="fa-solid fa-sliders"></i> Cấu hình & Đầu vào</h2>
+            
+            <form id="uploadForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Tải lên âm thanh (.wav, .mp3)</label>
+                    <input type="file" id="audioFile" accept=".wav,.mp3,.flac" required
+                        class="block w-full text-sm text-slate-300
+                        file:mr-4 file:py-2 file:px-4
+                        file:rounded-full file:border-0
+                        file:text-sm file:font-semibold
+                        file:bg-cyan-900 file:text-cyan-300
+                        hover:file:bg-cyan-800 cursor-pointer bg-slate-900 rounded-lg border border-slate-600 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1">Chọn Mô hình</label>
+                    <select id="modelSelect" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 focus:border-cyan-500 outline-none">
+                        <option value="cnn">Convolutional Neural Network (CNN)</option>
+                        <option value="svm">Support Vector Machine (SVM)</option>
+                        <option value="logreg">Logistic Regression</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1">Cặp phân loại</label>
+                    <select id="taskSelect" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 focus:border-cyan-500 outline-none">
+                        <option value="siren_vs_aircon">Siren (Còi) vs Air Conditioner (Điều hòa)</option>
+                        <option value="speech_vs_noise">Human Speech vs Noise</option>
+                    </select>
+                </div>
+
+                <button type="submit" id="submitBtn" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded-lg transition-all flex justify-center items-center gap-2">
+                    <span>Phân tích ngay</span>
+                    <i class="fa-solid fa-bolt"></i>
+                </button>
+            </form>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg min-h-[300px] flex flex-col justify-center items-center relative">
+            
+            <div id="resultPlaceholder" class="text-center opacity-50">
+                <i class="fa-solid fa-chart-simple text-6xl mb-3 text-slate-600"></i>
+                <p>Kết quả sẽ hiển thị ở đây</p>
+            </div>
+
+            <div id="loadingSpinner" class="hidden absolute inset-0 bg-slate-800/90 z-10 flex flex-col justify-center items-center rounded-xl">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
+                <p class="text-cyan-400 animate-pulse">Đang trích xuất đặc trưng MFCC...</p>
+            </div>
+
+            <div id="resultContainer" class="hidden w-full space-y-4 animate-fade-in-up">
+                
+                <div class="text-center border-b border-slate-600 pb-4">
+                    <p class="text-sm text-slate-400 uppercase tracking-widest">Dự đoán</p>
+                    <h2 id="resultLabel" class="text-4xl font-extrabold text-white mt-1 uppercase">SIREN</h2>
+                    <p id="processingTime" class="text-xs text-slate-500 mt-2">Thời gian xử lý: 120ms</p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>Độ tin cậy</span>
+                        <span id="confidenceValue" class="font-bold text-cyan-400">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-700 rounded-full h-4 overflow-hidden">
+                        <div id="confidenceBar" class="bg-gradient-to-r from-cyan-600 to-blue-500 h-4 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="mt-4 bg-slate-900 p-3 rounded border border-slate-700 text-xs font-mono overflow-auto max-h-32">
+                    <pre id="jsonOutput" class="text-green-400">Waiting for data...</pre>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // CẤU HÌNH API URL (Mày thay đổi cái này khi có backend thật)
+        const API_URL = "http://localhost:8000"; 
+
+        // DOM Elements
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const resultPlaceholder = document.getElementById('resultPlaceholder');
+        const resultContainer = document.getElementById('resultContainer');
+
+        // 1. Hàm kiểm tra Health Check (Chạy khi load trang)
+        async function checkServerHealth() {
+            try {
+                // Giả lập gọi API thật: 
+                // const response = await fetch(`${API_URL}/health`);
+                
+                // MÔ PHỎNG (Mày xóa đoạn này khi có backend thật):
+                const response = { ok: true }; // Giả vờ server đang sống
+
+                if (response.ok) {
+                    statusIndicator.classList.remove('bg-red-500');
+                    statusIndicator.classList.add('bg-green-500', 'shadow-[0_0_10px_#22c55e]');
+                    statusText.textContent = "ONLINE";
+                    statusText.classList.remove('text-red-500');
+                    statusText.classList.add('text-green-500');
+                }
+            } catch (error) {
+                console.error("Server offline");
+            }
+        }
+
+        // 2. Xử lý sự kiện Submit Form
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const fileInput = document.getElementById('audioFile');
+            const modelSelect = document.getElementById('modelSelect').value;
+            const taskSelect = document.getElementById('taskSelect').value;
+
+            if (fileInput.files.length === 0) {
+                alert("Vui lòng chọn file âm thanh!");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            
+            // UI: Bật trạng thái Loading
+            resultPlaceholder.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang xử lý...';
+
+            // Tạo FormData để gửi lên Server
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('model', modelSelect);
+            formData.append('task', taskSelect);
+
+            try {
+                // --- BẮT ĐẦU GỌI API ---
+                // Khi có backend, mày bỏ comment dòng dưới này:
+                // const response = await fetch(`${API_URL}/predict`, { method: 'POST', body: formData });
+                // const data = await response.json();
+
+                // --- MÔ PHỎNG DỮ LIỆU TRẢ VỀ (Để test giao diện) ---
+                await new Promise(r => setTimeout(r, 1500)); // Giả vờ đợi 1.5s
+                
+                // Giả lập logic random để demo
+                const isSiren = Math.random() > 0.5;
+                const mockLabel = isSiren ? "siren" : "air_conditioner";
+                const mockConf = (0.7 + Math.random() * 0.29).toFixed(3); // Random từ 0.70 đến 0.99
+
+                const data = {
+                    status: "success",
+                    data: {
+                        filename: file.name,
+                        model_used: modelSelect.toUpperCase(),
+                        prediction: {
+                            label: mockLabel,
+                            confidence: parseFloat(mockConf)
+                        },
+                        execution_time: "145ms"
+                    }
+                };
+                // --- KẾT THÚC MÔ PHỎNG ---
+
+                displayResult(data);
+
+            } catch (error) {
+                alert("Lỗi khi gọi API: " + error.message);
+            } finally {
+                // Tắt trạng thái Loading
+                loadingSpinner.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<span>Phân tích ngay</span> <i class="fa-solid fa-bolt"></i>';
+            }
+        });
+
+        // 3. Hàm hiển thị kết quả ra giao diện
+        function displayResult(response) {
+            resultContainer.classList.remove('hidden');
+            
+            const pred = response.data.prediction;
+            
+            // Update Label
+            const labelEl = document.getElementById('resultLabel');
+            labelEl.textContent = pred.label.replace('_', ' '); // siren -> siren (hoặc bỏ gạch dưới)
+            
+            // Đổi màu Label dựa trên kết quả (Ví dụ Siren thì màu đỏ cảnh báo)
+            if (pred.label.includes('siren')) {
+                labelEl.className = "text-4xl font-extrabold text-red-500 mt-1 uppercase animate-pulse";
+            } else {
+                labelEl.className = "text-4xl font-extrabold text-green-400 mt-1 uppercase";
+            }
+
+            // Update Confidence Bar
+            const percent = Math.round(pred.confidence * 100);
+            document.getElementById('confidenceValue').textContent = `${percent}%`;
+            document.getElementById('confidenceBar').style.width = `${percent}%`;
+
+            // Update Meta info
+            document.getElementById('processingTime').textContent = `Model: ${response.data.model_used} | Time: ${response.data.execution_time}`;
+
+            // Show Raw JSON
+            document.getElementById('jsonOutput').textContent = JSON.stringify(response, null, 2);
+        }
+
+        // Chạy health check khi mở web
+        checkServerHealth();
+
+    </script>
+</body>
+</html>

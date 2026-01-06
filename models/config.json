@@ -1,0 +1,9 @@
+{
+  "sr": 16000,
+  "duration_sec": 4.0,
+  "n_fft": 400,
+  "hop_length": 160,
+  "n_mfcc": 40,
+  "use_delta": true,
+  "use_delta2": true
+}
